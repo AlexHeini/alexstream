@@ -11,7 +11,7 @@ button{border:0;border-radius:14px;padding:15px;font-size:17px;font-weight:600;c
 .ok{color:#3cd3f5}.err{color:#ff6b6b}
 </style></head><body><main>
 <h1>▶ Alex Stream</h1>
-<p>Playlist an deinen Fernseher senden. Der Link wird hier auf dem Handy verschlüsselt; nur dein Fernseher kann ihn lesen.</p>
+<p>Playlist an deinen Fernseher senden. Der Link wird hier auf dem Handy verschlüsselt; nur dein Fernseher kann ihn lesen. Lass die Alex-Stream-App auf dem Fernseher dabei geöffnet.</p>
 <div class="tabs"><button id="t1" class="on" type="button">M3U-Link</button><button id="t2" type="button">Xtream-Zugang</button></div>
 <form id="f">
 <div id="m3u"><label>M3U-Link</label><textarea id="link" rows="3" placeholder="http://…" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></div>
@@ -40,7 +40,7 @@ $('f').onsubmit = function (e) {
     return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(JSON.stringify(data)));
   }).then(function (c) {
     var all = new Uint8Array(12 + c.byteLength); all.set(iv); all.set(new Uint8Array(c), 12);
-    return fetch('https://ntfy.sh/' + topic, { method: 'POST', body: b64(all) });
+    return fetch('https://ppng.io/' + topic, { method: 'POST', body: b64(all) });
   }).then(function (r) {
     if (!r.ok) throw 0;
     $('f').style.display = 'none';
