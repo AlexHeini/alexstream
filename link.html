@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alex Stream – Playlist an den Fernseher senden</title>
+<style>
+body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:linear-gradient(135deg,#101026,#231a40);color:#fff;min-height:100vh}
+main{max-width:520px;margin:0 auto;padding:28px 20px}h1{font-size:24px}p{color:#a0a3b8;line-height:1.5}
+label{display:block;margin:16px 0 6px;color:#a0a3b8;font-size:14px}
+input,textarea{width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #3a3d5a;background:#22223a;color:#fff;font-size:16px}
+.tabs{display:flex;gap:8px;margin-top:16px}.tabs button{flex:1;background:#262940}.tabs button.on{background:#6b5cfa}
+button{border:0;border-radius:14px;padding:15px;font-size:17px;font-weight:600;color:#fff;background:#6b5cfa;width:100%;margin-top:18px}
+.ok{color:#3cd3f5}.err{color:#ff6b6b}
+</style></head><body><main>
+<h1>▶ Alex Stream</h1>
+<p>Playlist an deinen Fernseher senden. Der Link wird hier auf dem Handy verschlüsselt; nur dein Fernseher kann ihn lesen.</p>
+<div class="tabs"><button id="t1" class="on" type="button">M3U-Link</button><button id="t2" type="button">Xtream-Zugang</button></div>
+<form id="f">
+<div id="m3u"><label>M3U-Link</label><textarea id="link" rows="3" placeholder="http://…" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></div>
+<div id="xt" style="display:none"><label>Server</label><input id="server" placeholder="http://anbieter.tv:8080" autocapitalize="off" autocorrect="off">
+<label>Benutzername</label><input id="user" autocapitalize="off" autocorrect="off"><label>Passwort</label><input id="pass" type="password"></div>
+<button type="submit">An Fernseher senden</button>
+</form>
+<p id="msg"></p>
+</main>
+<script>
+var h = location.hash.slice(1).split('.'), topic = h[0], key = h[1], mode = 'm3u';
+function $(i){return document.getElementById(i);}
+if (!/^alexstream-[0-9a-f]{32}$/.test(topic || '') || !key) { $('f').style.display = 'none'; $('msg').innerHTML = '<span class="err">Bitte den QR-Code auf dem Fernseher erneut scannen.</span>'; }
+$('t1').onclick = function(){ mode='m3u'; $('t1').className='on'; $('t2').className=''; $('m3u').style.display=''; $('xt').style.display='none'; };
+$('t2').onclick = function(){ mode='xt'; $('t2').className='on'; $('t1').className=''; $('xt').style.display=''; $('m3u').style.display='none'; };
+function b64(u8){ return btoa(String.fromCharCode.apply(null,u8)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+$('f').onsubmit = function (e) {
+  e.preventDefault();
+  var data = mode === 'm3u' ? { link: $('link').value.trim() } : { server: $('server').value.trim(), user: $('user').value.trim(), pass: $('pass').value.trim() };
+  if (mode === 'm3u' && !/^https?:\/\//i.test(data.link)) { $('msg').innerHTML = '<span class="err">Der Link muss mit http:// oder https:// beginnen.</span>'; return; }
+  if (mode === 'xt' && (!data.server || !data.user || !data.pass)) { $('msg').innerHTML = '<span class="err">Bitte alle drei Felder ausfüllen.</span>'; return; }
+  var raw = Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')), function(c){return c.charCodeAt(0);});
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  $('msg').textContent = 'Wird gesendet …';
+  crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']).then(function (k) {
+    return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(JSON.stringify(data)));
+  }).then(function (c) {
+    var all = new Uint8Array(12 + c.byteLength); all.set(iv); all.set(new Uint8Array(c), 12);
+    return fetch('https://ntfy.sh/' + topic, { method: 'POST', body: b64(all) });
+  }).then(function (r) {
+    if (!r.ok) throw 0;
+    $('f').style.display = 'none';
+    $('msg').innerHTML = '<span class="ok">✓ Gesendet! Der Fernseher lädt jetzt deine Playlist.</span>';
+  }).catch(function () { $('msg').innerHTML = '<span class="err">Senden fehlgeschlagen. Bitte Internetverbindung prüfen und erneut versuchen.</span>'; });
+};
+</script></body></html>
